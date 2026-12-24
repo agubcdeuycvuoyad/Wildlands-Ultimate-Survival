@@ -1,0 +1,728 @@
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<title>WILDLANDS: 99 NIGHTS</title>
+<style>
+*{box-sizing:border-box}
+html,body{margin:0;width:100%;height:100%;overflow:hidden;background:#07100c;color:white;font-family:Arial,sans-serif;touch-action:none}
+canvas{display:block;width:100%;height:100%}
+#hud{position:fixed;top:10px;left:10px;right:10px;display:flex;justify-content:space-between;gap:7px;pointer-events:none;flex-wrap:wrap}
+.panel{background:#101e19eF;border:1px solid #8bc99b77;border-radius:10px;padding:8px 11px;font-size:12px;box-shadow:0 3px 12px #0008}
+#inventory{position:fixed;top:65px;right:10px;background:#101e19ed;border:1px solid #8bc99b77;border-radius:10px;padding:9px;font-size:11px;line-height:1.7;min-width:110px;pointer-events:none}
+#objective{position:fixed;top:65px;left:10px;max-width:230px;background:#101e19ed;border:1px solid #8bc99b77;border-radius:10px;padding:9px;font-size:11px;line-height:1.5;pointer-events:none}
+#message{position:fixed;bottom:155px;left:50%;transform:translateX(-50%);background:#101e19ed;border:1px solid #a5e8b8;border-radius:10px;padding:10px 14px;font-size:13px;display:none;text-align:center;max-width:85vw}
+#controls{position:fixed;bottom:15px;left:15px;right:15px;display:flex;justify-content:space-between;align-items:end;pointer-events:none}
+#stick{width:120px;height:120px;border-radius:50%;background:#b5e9cf22;border:2px solid #c6f6dc88;position:relative;pointer-events:auto;touch-action:none}
+#knob{position:absolute;width:48px;height:48px;border-radius:50%;background:#a8ebc9bb;border:2px solid white;left:34px;top:34px}
+#actions{display:flex;gap:7px;flex-wrap:wrap;justify-content:end;max-width:230px;pointer-events:auto}
+button{border:1px solid #b9f5d5aa;background:#183c30;color:white;border-radius:11px;padding:12px 13px;font-weight:bold;font-size:12px;touch-action:manipulation}
+button:active{background:#478764}
+#screen,#craftScreen,#mapScreen{position:fixed;inset:0;background:#06110deF;display:flex;align-items:center;justify-content:center;padding:18px;text-align:center}
+.card{max-width:460px;width:100%;padding:25px 20px;border-radius:20px;background:#183529;border:1px solid #9ce8bd;box-shadow:0 0 35px #3eaa7040;max-height:85vh;overflow:auto}
+h1{font-size:clamp(39px,10vw,65px);line-height:.95;color:#b4f4ca;margin:0 0 10px}
+.card p{line-height:1.55;color:#d5e9dc;font-size:14px}
+.card button{background:#b4f4ca;color:#123323;padding:14px 20px;font-size:14px;margin:4px}
+.recipe{display:flex;justify-content:space-between;align-items:center;gap:8px;text-align:left;background:#0e2119;border:1px solid #5c9a70;border-radius:10px;padding:10px;margin:7px 0}
+.recipe small{color:#b9d7c2}
+.hidden{display:none!important}
+#crosshair{position:fixed;left:50%;top:50%;transform:translate(-50%,-50%);font-size:22px;color:#e5ffe9;pointer-events:none;text-shadow:0 0 5px #000}
+#hint{position:fixed;bottom:4px;left:0;right:0;text-align:center;color:#d6e8db;font-size:10px;pointer-events:none}
+@media(max-width:600px){
+ #inventory{top:105px}
+ #objective{top:65px;max-width:175px}
+ #stick{width:108px;height:108px}
+ #knob{left:29px;top:29px}
+ .panel{font-size:11px;padding:7px}
+ button{padding:12px 10px;font-size:11px}
+}
+</style>
+</head>
+<body>
+<canvas id="game"></canvas>
+
+<div id="hud">
+ <div class="panel"><b>🌲 WILDLANDS</b><br><span id="night">NIGHT 1</span></div>
+ <div class="panel">❤️ <span id="health">100</span></div>
+ <div class="panel">⚡ <span id="weapon">NONE</span></div>
+</div>
+
+<div id="objective"><b>📜 SURVIVAL OBJECTIVE</b><br><span id="objectiveText">Explore the forest.</span></div>
+
+<div id="inventory">
+ <b>🎒 INVENTORY</b><br>
+ 🪵 Wood: <span id="wood">0</span><br>
+ 🪨 Stone: <span id="stone">0</span><br>
+ 🔩 Scrap: <span id="scrap">0</span><br>
+ 💎 Crystal: <span id="crystal">0</span><br>
+ 💊 Medkits: <span id="med">0</span><br>
+ 🛏️ Beds: <span id="beds">0</span>
+</div>
+
+<div id="crosshair">+</div>
+<div id="message"></div>
+
+<div id="controls">
+ <div id="stick"><div id="knob"></div></div>
+ <div id="actions">
+  <button id="useBtn">USE</button>
+  <button id="fireBtn">PULSE</button>
+  <button id="craftBtn">CRAFT</button>
+  <button id="mapBtn">MAP</button>
+ </div>
+</div>
+<div id="hint">WASD MOVE · MOUSE LOOK · E USE · SPACE PULSE · C CRAFT · M MAP</div>
+
+<div id="screen">
+ <div class="card">
+  <h1>WILD<br>LANDS</h1>
+  <p><b>99 NIGHTS: THE LOST FRONTIER</b></p>
+  <p>A mysterious forest stretches beyond the horizon. Search abandoned camps, open chests, collect resources and survive the creatures lurking between the trees.</p>
+  <p><b>Explore. Collect. Craft. Survive.</b></p>
+  <button id="start">ENTER THE FOREST</button>
+ </div>
+</div>
+
+<div id="craftScreen" class="hidden">
+ <div class="card">
+  <h2>🛠️ CRAFTING BENCH</h2>
+  <p>Craft survival equipment using your collected resources.</p>
+  <div id="recipes"></div>
+  <button id="closeCraft">CLOSE</button>
+ </div>
+</div>
+
+<div id="mapScreen" class="hidden">
+ <div class="card">
+  <h2>🗺️ EXPLORER MAP</h2>
+  <canvas id="mapCanvas" width="300" height="300" style="width:min(70vw,300px);height:auto;border:1px solid #a5e8b8;border-radius:10px"></canvas>
+  <p>Your map reveals the explored surroundings.</p>
+  <button id="closeMap">CLOSE MAP</button>
+ </div>
+</div>
+
+<script>
+"use strict";
+
+/* WILDLANDS
+   First-person software renderer.
+   Uses Canvas 2D only. No WebGL.
+*/
+
+const canvas=document.getElementById("game");
+const ctx=canvas.getContext("2d");
+let W=innerWidth,H=innerHeight,DPR=1;
+
+function resize(){
+ DPR=Math.min(devicePixelRatio||1,1.5);
+ W=innerWidth;H=innerHeight;
+ canvas.width=Math.floor(W*DPR);
+ canvas.height=Math.floor(H*DPR);
+ ctx.setTransform(DPR,0,0,DPR,0,0);
+}
+addEventListener("resize",resize);
+resize();
+
+const TILE=1;
+const TAU=Math.PI*2;
+const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
+const distance=(a,b)=>Math.hypot(a.x-b.x,a.y-b.y);
+const wrapAngle=a=>Math.atan2(Math.sin(a),Math.cos(a));
+
+function hash(x,y,seed=1){
+ let n=Math.sin(x*127.1+y*311.7+seed*74.7)*43758.5453123;
+ return n-Math.floor(n);
+}
+
+let player={
+ x:0.5,y:0.5,angle:0,
+ health:100,
+ weapon:"NONE",
+ ammo:0,
+ medkits:0,
+ wood:0,stone:0,scrap:0,crystal:0,beds:0,
+ speed:3.1,
+ attackCooldown:0
+};
+
+let running=false;
+let last=0;
+let elapsed=0;
+let night=1;
+let nightTimer=0;
+let spawnTimer=0;
+let messageTimer=0;
+let damageFlash=0;
+let creatures=[];
+let shots=[];
+let openedChests=new Set();
+let harvested=new Set();
+let discovered=new Set();
+let beds=[];
+let bench=null;
+let objective={type:"explore",target:150,progress:0};
+let completedObjectives=0;
+let moveStick={x:0,y:0};
+let lookPointer=null;
+let keys={};
+let rayDepth=[];
+let mapVisible=false;
+let gameOver=false;
+
+const FOV=Math.PI/2.8;
+const MAX_DISTANCE=20;
+const COLUMNS= Math.min(420,Math.floor(W/2));
+
+function cell(x,y){
+ x=Math.floor(x);y=Math.floor(y);
+ const h=hash(x,y,17);
+ if(Math.hypot(x+.5,y+.5)<5)return "clear";
+ if(h<.145)return "tree";
+ if(h<.172)return "rock";
+ if(h>.986)return "chest";
+ if(h>.971)return "camp";
+ if(h>.958)return "crystal";
+ return "clear";
+}
+
+function cellKey(x,y){return Math.floor(x)+","+Math.floor(y)}
+
+function objectAt(x,y,type){
+ let h=hash(Math.floor(x),Math.floor(y),type==="chest"?17:29);
+ return h;
+}
+
+function solidAt(x,y){
+ let t=cell(x,y);
+ return t==="tree"||t==="rock";
+}
+
+function collides(x,y,r=.2){
+ return solidAt(x-r,y-r)||solidAt(x+r,y-r)||
+        solidAt(x-r,y+r)||solidAt(x+r,y+r);
+}
+
+function say(text){
+ const el=document.getElementById("message");
+ el.textContent=text;
+ el.style.display="block";
+ messageTimer=2.5;
+}
+
+function updateHUD(){
+ for(let id of ["health","wood","stone","scrap","crystal","med","beds"])
+  document.getElementById(id).textContent=
+  id==="med"?player.medkits:player[id];
+ document.getElementById("night").textContent="NIGHT "+night;
+ document.getElementById("weapon").textContent=player.weapon;
+}
+
+function newObjective(){
+ const choices=[
+  {type:"wood",target:8,progress:0,text:"Collect 8 wood"},
+  {type:"stone",target:6,progress:0,text:"Collect 6 stone"},
+  {type:"chest",target:2,progress:0,text:"Discover 2 treasure chests"},
+  {type:"creature",target:3,progress:0,text:"Defend yourself against 3 creatures"},
+  {type:"explore",target:220,progress:0,text:"Explore 220 metres of forest"},
+  {type:"crystal",target:3,progress:0,text:"Find 3 crystals"}
+ ];
+ objective=choices[Math.floor(Math.random()*choices.length)];
+ document.getElementById("objectiveText").textContent=objective.text+" ("+objective.progress+"/"+objective.target+")";
+}
+
+function progressObjective(type,amount=1){
+ if(objective.type!==type)return;
+ objective.progress+=amount;
+ document.getElementById("objectiveText").textContent=
+ objective.text+" ("+Math.min(objective.progress,objective.target)+"/"+objective.target+")";
+ if(objective.progress>=objective.target){
+  completedObjectives++;
+  say("OBJECTIVE COMPLETE! New objective unlocked.");
+  player.scrap+=2;
+  newObjective();
+  updateHUD();
+ }
+}
+
+function randomLoot(){
+ const r=Math.random();
+ if(r<.23){player.wood+=4;say("Chest: 4 wood!")}
+ else if(r<.43){player.stone+=3;say("Chest: 3 stone!")}
+ else if(r<.60){player.scrap+=3;say("Chest: 3 scrap!")}
+ else if(r<.74){player.crystal+=1;say("Chest: rare crystal!")}
+ else if(r<.85){player.medkits+=1;say("Chest: medical kit!")}
+ else if(r<.94){
+  player.weapon="PULSE BLASTER";player.ammo+=12;
+  say("RARE FIND: PULSE BLASTER!");
+ }else{
+  player.weapon="NOVA CASTER";player.ammo+=8;
+  say("ULTRA RARE: NOVA CASTER!");
+ }
+ updateHUD();
+}
+
+function nearThing(){
+ let best=null,bestD=2.0;
+ const minX=Math.floor(player.x-2),maxX=Math.floor(player.x+2);
+ const minY=Math.floor(player.y-2),maxY=Math.floor(player.y+2);
+ for(let x=minX;x<=maxX;x++){
+  for(let y=minY;y<=maxY;y++){
+   let key=cellKey(x,y),type=cell(x,y);
+   if(type==="clear"||type==="camp")continue;
+   if(type==="chest"&&openedChests.has(key))continue;
+   if((type==="tree"||type==="rock"||type==="crystal")&&harvested.has(key))continue;
+   let d=Math.hypot(x+.5-player.x,y+.5-player.y);
+   if(d<bestD){
+    bestD=d;best={x,y,key,type,d};
+   }
+  }
+ }
+ return best;
+}
+
+function use(){
+ if(!running||gameOver)return;
+ const obj=nearThing();
+ if(obj){
+  if(obj.type==="chest"){
+   openedChests.add(obj.key);
+   randomLoot();
+   progressObjective("chest");
+   return;
+  }
+  if(obj.type==="tree"){
+   harvested.add(obj.key);player.wood+=3;
+   say("+3 wood");
+   progressObjective("wood",3);
+  }else if(obj.type==="rock"){
+   harvested.add(obj.key);player.stone+=2;
+   say("+2 stone");
+   progressObjective("stone",2);
+  }else if(obj.type==="crystal"){
+   harvested.add(obj.key);player.crystal++;
+   say("+1 crystal");
+   progressObjective("crystal");
+  }
+  updateHUD();return;
+ }
+ if(bench&&distance(player,bench)<2.5){
+  openCraft();return;
+ }
+ if(beds.some(b=>distance(player,b)<2)){
+  player.health=100;nightTimer=0;
+  say("You rested. Health restored.");
+  updateHUD();return;
+ }
+ say("Nothing nearby. Explore to find supplies and chests.");
+}
+
+function openCraft(){
+ document.getElementById("craftScreen").classList.remove("hidden");
+}
+
+const recipes=[
+ {name:"CRAFTING BENCH",cost:{wood:6,stone:3},desc:"Build a permanent crafting station.",make(){
+  if(bench){say("You already have a bench.");return false}
+  bench={x:player.x+Math.cos(player.angle)*1.5,y:player.y+Math.sin(player.angle)*1.5};
+  return true;
+ }},
+ {name:"BED",cost:{wood:8},desc:"Rest and restore your health.",make(){
+  beds.push({x:player.x+Math.cos(player.angle)*1.5,y:player.y+Math.sin(player.angle)*1.5});
+  player.beds++;return true;
+ }},
+ {name:"EXPLORER MAP",cost:{wood:2,scrap:2},desc:"Reveal more of your surroundings.",make(){
+  revealMap(15);return true;
+ }},
+ {name:"MEDKIT",cost:{wood:2,crystal:1},desc:"Create a healing kit.",make(){
+  player.medkits++;return true;
+ }},
+ {name:"PULSE AMMO",cost:{scrap:3,crystal:1},desc:"Recharge your fictional energy weapon.",make(){
+  if(player.weapon==="NONE"){say("Find an energy weapon in a chest first.");return false}
+  player.ammo+=10;return true;
+ }},
+ {name:"NOVA CASTER",cost:{scrap:8,crystal:4},desc:"Craft a powerful fictional energy weapon.",make(){
+  player.weapon="NOVA CASTER";player.ammo+=15;return true;
+ }}
+];
+
+function costText(cost){
+ return Object.entries(cost).map(([k,v])=>v+" "+k).join(" · ");
+}
+function hasCost(cost){
+ return Object.entries(cost).every(([k,v])=>player[k]>=v);
+}
+function craft(index){
+ const r=recipes[index];
+ if(!hasCost(r.cost)){say("Not enough materials!");return}
+ if(r.name!=="CRAFTING BENCH"&&!bench){
+  say("You need to build a crafting bench first.");return;
+ }
+ if(r.make()===false)return;
+ for(let [k,v] of Object.entries(r.cost))player[k]-=v;
+ updateHUD();say("Crafted: "+r.name);
+ renderRecipes();
+}
+function renderRecipes(){
+ const box=document.getElementById("recipes");box.innerHTML="";
+ recipes.forEach((r,i)=>{
+  let div=document.createElement("div");div.className="recipe";
+  let info=document.createElement("div");
+  let title=document.createElement("b");title.textContent=r.name;
+  let small=document.createElement("small");small.textContent=r.desc+" Cost: "+costText(r.cost);
+  info.append(title,document.createElement("br"),small);
+  let button=document.createElement("button");button.textContent="MAKE";
+  button.onclick=()=>craft(i);
+  div.append(info,button);box.append(div);
+ });
+}
+renderRecipes();
+
+document.getElementById("craftBtn").onclick=openCraft;
+document.getElementById("closeCraft").onclick=()=>document.getElementById("craftScreen").classList.add("hidden");
+document.getElementById("useBtn").onclick=use;
+
+function revealMap(radius){
+ for(let x=Math.floor(player.x-radius);x<player.x+radius;x++)
+  for(let y=Math.floor(player.y-radius);y<player.y+radius;y++)
+   if(Math.hypot(x-player.x,y-player.y)<radius)discovered.add(cellKey(x,y));
+}
+
+function drawMap(){
+ const mc=document.getElementById("mapCanvas");
+ const m=mc.getContext("2d");
+ m.fillStyle="#18271e";m.fillRect(0,0,300,300);
+ const scale=5;
+ const ox=150-player.x*scale,oy=150-player.y*scale;
+ for(let key of discovered){
+  let [x,y]=key.split(",").map(Number);
+  let t=cell(x,y);
+  m.fillStyle=t==="tree"?"#315c36":t==="rock"?"#777e72":t==="water"?"#286b83":"#73925c";
+  m.fillRect(ox+x*scale,oy+y*scale,scale,scale);
+  if(t==="chest"&&!openedChests.has(key)){
+   m.fillStyle="#ffd35c";m.fillRect(ox+x*scale,oy+y*scale,5,5);
+  }
+ }
+ m.fillStyle="white";m.beginPath();m.arc(150,150,4,0,TAU);m.fill();
+ m.strokeStyle="#fff";m.beginPath();m.moveTo(150,150);m.lineTo(150+Math.cos(player.angle)*13,150+Math.sin(player.angle)*13);m.stroke();
+}
+document.getElementById("mapBtn").onclick=()=>{
+ revealMap(12);drawMap();document.getElementById("mapScreen").classList.remove("hidden");
+};
+document.getElementById("closeMap").onclick=()=>document.getElementById("mapScreen").classList.add("hidden");
+
+function fire(){
+ if(!running||gameOver)return;
+ if(player.weapon==="NONE"){say("Find a weapon in a chest!");return}
+ if(player.ammo<=0){say("Out of energy! Craft more ammo.");return}
+ if(player.attackCooldown>0)return;
+ player.attackCooldown=.35;player.ammo--;
+ shots.push({x:player.x,y:player.y,angle:player.angle,life:.18});
+ let target=null,bd=9;
+ for(let c of creatures){
+  let dx=c.x-player.x,dy=c.y-player.y,d=Math.hypot(dx,dy);
+  let a=Math.abs(wrapAngle(Math.atan2(dy,dx)-player.angle));
+  if(a<.16&&d<bd){target=c;bd=d}
+ }
+ if(target){
+  target.health-=player.weapon==="NOVA CASTER"?3:1;
+  if(target.health<=0){
+   creatures=creatures.filter(c=>c!==target);
+   player.scrap++;progressObjective("creature");
+   say("Creature defeated! +1 scrap");
+   updateHUD();
+  }else say("Energy hit!");
+ }else say("Energy pulse fired!");
+}
+
+document.getElementById("fireBtn").onclick=fire;
+
+function spawnCreature(){
+ let a=Math.random()*TAU,d=9+Math.random()*7;
+ let x=player.x+Math.cos(a)*d,y=player.y+Math.sin(a)*d;
+ if(!collides(x,y)&&creatures.length<18){
+  creatures.push({x,y,health:2,speed:.65+Math.random()*.35,attack:0,kind:Math.random()>.5?"stalker":"wolf"});
+ }
+}
+
+function movePlayer(dt){
+ let forward=(keys.w||keys.arrowup?1:0)-(keys.s||keys.arrowdown?1:0);
+ let side=(keys.d||keys.arrowright?1:0)-(keys.a||keys.arrowleft?1:0);
+ forward+=-moveStick.y;
+ side+=moveStick.x;
+ let l=Math.hypot(forward,side);
+ if(l>1){forward/=l;side/=l}
+ let dx=(Math.cos(player.angle)*forward-Math.sin(player.angle)*side)*player.speed*dt;
+ let dy=(Math.sin(player.angle)*forward+Math.cos(player.angle)*side)*player.speed*dt;
+ if(!collides(player.x+dx,player.y))player.x+=dx;
+ if(!collides(player.x,player.y+dy))player.y+=dy;
+ if(Math.abs(forward)+Math.abs(side)>.1)progressObjective("explore",Math.hypot(dx,dy));
+}
+
+function updateCreatures(dt){
+ for(let c of creatures){
+  let dx=player.x-c.x,dy=player.y-c.y,d=Math.hypot(dx,dy)||1;
+  if(d>1.05){
+   let nx=c.x+dx/d*c.speed*dt,ny=c.y+dy/d*c.speed*dt;
+   if(!collides(nx,c.y,.18))c.x=nx;
+   if(!collides(c.x,ny,.18))c.y=ny;
+  }else{
+   c.attack-=dt;
+   if(c.attack<=0){
+    player.health-=9;damageFlash=.3;c.attack=1.1;
+    say("A forest creature attacked you!");
+    updateHUD();
+    if(player.health<=0)endGame();
+   }
+  }
+ }
+}
+
+function raycast(angle){
+ let dx=Math.cos(angle),dy=Math.sin(angle);
+ let mapX=Math.floor(player.x),mapY=Math.floor(player.y);
+ let deltaX=Math.abs(1/(dx||.00001)),deltaY=Math.abs(1/(dy||.00001));
+ let stepX=dx<0?-1:1,stepY=dy<0?-1:1;
+ let sideX=dx<0?(player.x-mapX)*deltaX:(mapX+1-player.x)*deltaX;
+ let sideY=dy<0?(player.y-mapY)*deltaY:(mapY+1-player.y)*deltaY;
+ let side=0,hitType="tree",dist=MAX_DISTANCE;
+ for(let i=0;i<40;i++){
+  if(sideX<sideY){sideX+=deltaX;mapX+=stepX;side=0}
+  else{sideY+=deltaY;mapY+=stepY;side=1}
+  let t=cell(mapX,mapY);
+  if(t==="tree"||t==="rock"){
+   dist=side===0?sideX-deltaX:sideY-deltaY;
+   hitType=t;break;
+  }
+ }
+ return {dist:Math.max(.05,dist),type:hitType,side};
+}
+
+function renderWorld(){
+ const horizon=H*.48;
+ let nightDark=clamp((Math.sin(elapsed*.07)+.25)*.28+.38,.25,.8);
+ let sky=ctx.createLinearGradient(0,0,0,horizon);
+ sky.addColorStop(0,"#07111b");
+ sky.addColorStop(1,"#344b3b");
+ ctx.fillStyle=sky;ctx.fillRect(0,0,W,horizon);
+ let floor=ctx.createLinearGradient(0,horizon,0,H);
+ floor.addColorStop(0,"#394d35");
+ floor.addColorStop(1,"#0d1b12");
+ ctx.fillStyle=floor;ctx.fillRect(0,horizon,W,H-horizon);
+
+ const cols=Math.min(460,Math.floor(W/2));
+ rayDepth.length=cols;
+ for(let i=0;i<cols;i++){
+  let cameraX=2*i/cols-1;
+  let angle=player.angle+Math.atan(cameraX*Math.tan(FOV/2));
+  let hit=raycast(angle);
+  let corrected=hit.dist*Math.cos(angle-player.angle);
+  rayDepth[i]=corrected;
+  let wallH=Math.min(H*2,H/(corrected||.1)*.72);
+  let shade=clamp(1-corrected/17,.12,1);
+  if(hit.side)shade*=.72;
+  let color=hit.type==="rock"?[107,111,99]:[45,91,51];
+  let fog=clamp(corrected/19,0,.8);
+  let r=color[0]*shade*(1-fog)+10*fog;
+  let g=color[1]*shade*(1-fog)+20*fog;
+  let b=color[2]*shade*(1-fog)+16*fog;
+  ctx.fillStyle=`rgb(${r|0},${g|0},${b|0})`;
+  let x=i*W/cols;
+  ctx.fillRect(x,horizon-wallH/2,W/cols+1,wallH);
+  ctx.fillStyle=`rgba(0,0,0,${.1+fog*.3})`;
+  ctx.fillRect(x,horizon-wallH/2,W/cols+1,wallH);
+ }
+ renderBillboards(cols,horizon);
+ // Night tint
+ ctx.fillStyle=`rgba(2,8,20,${nightDark})`;
+ ctx.fillRect(0,0,W,H);
+ // Small lantern glow
+ let glow=ctx.createRadialGradient(W/2,H*.55,5,W/2,H*.55,Math.min(W,H)*.62);
+ glow.addColorStop(0,"rgba(255,214,132,.10)");
+ glow.addColorStop(1,"rgba(255,214,132,0)");
+ ctx.fillStyle=glow;ctx.fillRect(0,0,W,H);
+ if(damageFlash>0){
+  ctx.fillStyle=`rgba(255,0,0,${damageFlash*.6})`;ctx.fillRect(0,0,W,H);
+ }
+}
+
+function renderBillboards(cols,horizon){
+ let things=[];
+ let minX=Math.floor(player.x-14),maxX=Math.floor(player.x+14);
+ let minY=Math.floor(player.y-14),maxY=Math.floor(player.y+14);
+ for(let x=minX;x<=maxX;x++){
+  for(let y=minY;y<=maxY;y++){
+   let type=cell(x,y),key=cellKey(x,y);
+   if(type==="chest"&&!openedChests.has(key))things.push({x:x+.5,y:y+.5,type:"chest"});
+   if(type==="camp")things.push({x:x+.5,y:y+.5,type:"camp"});
+  }
+ }
+ if(bench)things.push({...bench,type:"bench"});
+ for(let b of beds)things.push({...b,type:"bed"});
+ for(let c of creatures)things.push({...c,type:"creature"});
+ things.sort((a,b)=>distance(b,player)-distance(a,player));
+ for(let o of things){
+  let dx=o.x-player.x,dy=o.y-player.y,d=Math.hypot(dx,dy);
+  if(d>.3){
+   let a=wrapAngle(Math.atan2(dy,dx)-player.angle);
+   if(Math.abs(a)>FOV/2+.3)continue;
+   let sx=W/2+Math.tan(a)/Math.tan(FOV/2)*W/2;
+   let col=Math.floor(sx/W*cols);
+   if(col<0||col>=cols||d>rayDepth[col]+.2)continue;
+   let size=clamp(H/d*.45,5,H*1.5);
+   let sy=horizon+size*.5;
+   ctx.save();
+   if(o.type==="tree"){
+    ctx.fillStyle="#284f31";ctx.fillRect(sx-size*.25,sy-size,size*.5,size);
+    ctx.fillStyle="#477b45";ctx.beginPath();ctx.arc(sx,sy-size,size*.38,0,TAU);ctx.fill();
+   }else if(o.type==="chest"){
+    ctx.fillStyle="#5a351c";ctx.fillRect(sx-size*.35,sy-size*.45,size*.7,size*.42);
+    ctx.fillStyle="#b98737";ctx.fillRect(sx-size*.35,sy-size*.48,size*.7,size*.12);
+    ctx.fillStyle="#ffe08a";ctx.fillRect(sx-size*.05,sy-size*.34,size*.1,size*.12);
+   }else if(o.type==="camp"){
+    ctx.fillStyle="#7c5836";ctx.fillRect(sx-size*.4,sy-size*.65,size*.8,size*.65);
+    ctx.fillStyle="#b77b49";ctx.beginPath();ctx.moveTo(sx-size*.5,sy-size*.65);ctx.lineTo(sx,sy-size);ctx.lineTo(sx+size*.5,sy-size*.65);ctx.fill();
+   }else if(o.type==="creature"){
+    ctx.fillStyle="#111b18";ctx.beginPath();ctx.ellipse(sx,sy-size*.25,size*.32,size*.42,0,0,TAU);ctx.fill();
+    ctx.fillStyle="#ff3434";ctx.fillRect(sx-size*.17,sy-size*.65,size*.1,size*.06);
+    ctx.fillRect(sx+size*.07,sy-size*.65,size*.1,size*.06);
+    ctx.fillStyle="#27382c";ctx.fillRect(sx-size*.35,sy-size*.1,size*.7,size*.15);
+   }else if(o.type==="bench"){
+    ctx.fillStyle="#99633a";ctx.fillRect(sx-size*.4,sy-size*.35,size*.8,size*.15);
+    ctx.fillStyle="#60452d";ctx.fillRect(sx-size*.32,sy-size*.2,size*.12,size*.3);ctx.fillRect(sx+size*.2,sy-size*.2,size*.12,size*.3);
+   }else if(o.type==="bed"){
+    ctx.fillStyle="#c4c6ae";ctx.fillRect(sx-size*.4,sy-size*.25,size*.8,size*.18);
+   }
+   ctx.restore();
+  }
+ }
+}
+
+function update(dt){
+ if(!running||gameOver)return;
+ elapsed+=dt;nightTimer+=dt;
+ if(nightTimer>75){night++;nightTimer=0;say("NIGHT "+night+" HAS BEGUN. Stay alert.");updateHUD()}
+ spawnTimer+=dt;
+ if(spawnTimer>Math.max(3.5,12-night*.35)){
+  spawnCreature();spawnTimer=0;
+ }
+ movePlayer(dt);
+ updateCreatures(dt);
+ player.attackCooldown=Math.max(0,player.attackCooldown-dt);
+ damageFlash=Math.max(0,damageFlash-dt);
+ if(messageTimer>0){
+  messageTimer-=dt;
+  if(messageTimer<=0)document.getElementById("message").style.display="none";
+ }
+ if(Math.random()<.01)revealMap(3);
+}
+
+function endGame(){
+ gameOver=true;running=false;
+ document.querySelector("#screen h1").innerHTML="THE<br>FOREST<br>WON";
+ document.querySelector("#screen p").textContent=
+ "You survived "+night+" nights and completed "+completedObjectives+" objectives.";
+ document.getElementById("start").textContent="TRY AGAIN";
+ document.getElementById("screen").classList.remove("hidden");
+}
+
+function frame(t){
+ if(!running)return;
+ let dt=Math.min((t-last)/1000,.04);last=t;
+ update(dt);
+ renderWorld();
+ requestAnimationFrame(frame);
+}
+
+function startGame(){
+ player={x:.5,y:.5,angle:0,health:100,weapon:"NONE",ammo:0,medkits:0,wood:0,stone:0,scrap:0,crystal:0,beds:0,speed:3.1,attackCooldown:0};
+ creatures=[];openedChests.clear();harvested.clear();discovered.clear();beds=[];bench=null;
+ night=1;nightTimer=0;elapsed=0;spawnTimer=0;completedObjectives=0;gameOver=false;
+ newObjective();revealMap(8);updateHUD();
+ document.getElementById("screen").classList.add("hidden");
+ running=true;last=performance.now();requestAnimationFrame(frame);
+}
+document.getElementById("start").onclick=startGame;
+
+addEventListener("keydown",e=>{
+ let k=e.key.toLowerCase();keys[k]=true;
+ if([" ","arrowup","arrowdown","arrowleft","arrowright"].includes(k))e.preventDefault();
+ if(k==="e")use();
+ if(k==="c")openCraft();
+ if(k==="m"){revealMap(12);drawMap();document.getElementById("mapScreen").classList.remove("hidden")}
+ if(k===" "||k==="f")fire();
+ if(k==="q"&&player.medkits>0){
+  player.medkits--;player.health=Math.min(100,player.health+35);updateHUD();say("Medical kit used.");
+ }
+});
+addEventListener("keyup",e=>keys[e.key.toLowerCase()]=false);
+
+// Mouse look for desktop.
+let mouseDown=false,lastMouseX=0;
+canvas.addEventListener("pointerdown",e=>{
+ if(e.pointerType==="mouse"){
+  mouseDown=true;lastMouseX=e.clientX;
+ }
+});
+canvas.addEventListener("pointermove",e=>{
+ if(mouseDown&&e.pointerType==="mouse"){
+  player.angle+= (e.clientX-lastMouseX)*.005;
+  lastMouseX=e.clientX;
+ }
+});
+addEventListener("pointerup",()=>mouseDown=false);
+
+// Touch joystick.
+const stickEl=document.getElementById("stick");
+const knob=document.getElementById("knob");
+let stickPointer=null;
+function moveStick(e){
+ const r=stickEl.getBoundingClientRect();
+ let dx=e.clientX-(r.left+r.width/2);
+ let dy=e.clientY-(r.top+r.height/2);
+ let max=39,l=Math.hypot(dx,dy);
+ if(l>max){dx=dx/l*max;dy=dy/l*max}
+ moveStick.x=dx/max;moveStick.y=dy/max;
+ knob.style.left=(r.width/2-24+dx)+"px";
+ knob.style.top=(r.height/2-24+dy)+"px";
+}
+function resetStick(){
+ stickPointer=null;moveStick.x=0;moveStick.y=0;
+ knob.style.left="34px";knob.style.top="34px";
+}
+stickEl.addEventListener("pointerdown",e=>{
+ e.preventDefault();stickPointer=e.pointerId;
+ stickEl.setPointerCapture(e.pointerId);moveStick(e);
+});
+stickEl.addEventListener("pointermove",e=>{
+ if(e.pointerId===stickPointer)moveStick(e);
+});
+stickEl.addEventListener("pointerup",resetStick);
+stickEl.addEventListener("pointercancel",resetStick);
+
+// Touch screen right-side swipe to look around.
+let lookTouch=null;
+canvas.addEventListener("pointerdown",e=>{
+ if(e.pointerType!=="mouse"&&e.clientX>W*.4){
+  lookTouch={id:e.pointerId,x:e.clientX};
+ }
+});
+canvas.addEventListener("pointermove",e=>{
+ if(lookTouch&&e.pointerId===lookTouch.id){
+  player.angle+=(e.clientX-lookTouch.x)*.008;
+  lookTouch.x=e.clientX;
+ }
+});
+canvas.addEventListener("pointerup",e=>{
+ if(lookTouch&&e.pointerId===lookTouch.id)lookTouch=null;
+});
+canvas.addEventListener("pointercancel",()=>lookTouch=null);
+
+document.addEventListener("contextmenu",e=>e.preventDefault());
+document.addEventListener("visibilitychange",()=>{
+ if(document.hidden){keys={};resetStick()}
+});
+</script>
+</body>
+</html>
